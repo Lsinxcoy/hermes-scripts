@@ -1,0 +1,95 @@
+{
+  "version": "1.0",
+  "name": "hermes-evolution-loop",
+  "description": "Hermes 三系统进化循环 — Self-Improving + MSTAR + Homunculus 协同",
+  "dags": {
+    "daily-evolution": {
+      "schedule": "0 9 * * *",
+      "enabled": true,
+      "waves": [
+        {
+          "wave": 1,
+          "name": "收集状态",
+          "tasks": [
+            {
+              "id": "w1-sessions",
+              "description": "统计 session 数据",
+              "action": "file_scan",
+              "params": {"path": "~/.hermes/sessions/", "pattern": "*.json"}
+            },
+            {
+              "id": "w1-skills",
+              "description": "skill 清单",
+              "action": "skill_inventory"
+            },
+            {
+              "id": "w1-mstar",
+              "description": "MSTAR 进化状态",
+              "action": "db_query",
+              "params": {"db": "~/.hermes/hermes_mstar/fitness_tracker.db", "query": "SELECT COUNT(*) FROM programs"}
+            }
+          ]
+        },
+        {
+          "wave": 2,
+          "name": "分析决策",
+          "tasks": [
+            {
+              "id": "w2-low-skills",
+              "description": "识别低效 skill",
+              "action": "db_query",
+              "params": {"db": "~/.skillclaw/dashboard.db", "query": "SELECT name FROM skills WHERE effectiveness < 0.35"},
+              "depends_on": ["w1-skills"]
+            },
+            {
+              "id": "w2-corrections",
+              "description": "新纠正检测",
+              "action": "file_diff",
+              "params": {"file": "~/.hermes/hermes-agent/agent/corrections.md"}
+            }
+          ]
+        },
+        {
+          "wave": 3,
+          "name": "执行进化",
+          "tasks": [
+            {
+              "id": "w3-mstar-evolve",
+              "description": "运行 MSTAR 进化",
+              "action": "script",
+              "params": {"script": "~/.hermes/scripts/mstar_evolution_cron.py"},
+              "depends_on": ["w1-sessions", "w1-mstar"]
+            },
+            {
+              "id": "w3-darwin-optimize",
+              "description": "优化低分 skill",
+              "action": "script",
+              "params": {"script": "~/.hermes/scripts/skill闭环_darwin_bridge.py"},
+              "depends_on": ["w2-low-skills"]
+            },
+            {
+              "id": "w3-instinct-gen",
+              "description": "生成新本能",
+              "action": "script",
+              "params": {"script": "~/.hermes/scripts/self_improving_to_homunculus.py"},
+              "depends_on": ["w2-corrections"]
+            }
+          ]
+        },
+        {
+          "wave": 4,
+          "name": "验证报告",
+          "tasks": [
+            {
+              "id": "w4-verify",
+              "description": "运行验证脚本",
+              "action": "script",
+              "params": {"script": "~/.hermes/scripts/verify_evolution_value.py"},
+              "depends_on": ["w3-mstar-evolve", "w3-darwin-optimize", "w3-instinct-gen"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
